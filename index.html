@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Óptima Solutions — Sistema de Control y Optimización de Inventarios (EOQ + ROP)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js para gráficas limpias e interactivas -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            tecnm: {
+              900: '#1E3A8A',
+              800: '#1E40AF',
+              600: '#2563EB',
+              50: '#EFF6FF',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    /* Estilo limpio para inputs numéricos dentro de la tabla tipo Excel */
+    .excel-input {
+      background-color: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 0.375rem;
+      padding: 0.25rem 0.45rem;
+      font-variant-numeric: tabular-nums;
+      transition: all 0.15s ease;
+    }
+    .excel-input:focus {
+      outline: none;
+      background-color: #FFFFFF;
+      border-color: #2563EB;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    /* Scrollbar sutil y limpio */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Barra de Notificación Toast (Reemplaza cualquier alert()) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Encabezado Institucional y del Proyecto -->
+  <header class="bg-white border-b border-slate-200 shadow-xs sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Identidad del Sistema -->
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-900 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+                TecNM Campus Felipe Carrillo Puerto • ISC-3B
+              </span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Investigación de Operaciones
+              </span>
+            </div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 mt-1 tracking-tight">
+              Óptima Solutions — Sistema de Control y Optimización de Inventarios (EOQ + ROP)
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Cocina Económica (Empanizado de Pollo, Filete a la Plancha, Pechugas Rellenas) | Felipe Carrillo Puerto, Q. Roo
+            </p>
+          </div>
+        </div>
+
+        <!-- Acciones Globales Rápidas -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="exportToCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Exportar Excel (CSV)
+          </button>
+          <button onclick="resetAllData()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Restaurar Valores Originales
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegación por Pestañas Limpia -->
+      <nav class="flex overflow-x-auto gap-1.5 mt-4 pt-2 border-t border-slate-100 no-scrollbar" aria-label="Módulos del Sistema">
+        <button data-tab="tab-matriz" onclick="switchTab('tab-matriz')" class="tab-btn active-tab whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer bg-blue-900 text-white shadow-xs">
+          <span>1. Matriz EOQ + ROP (13 Insumos)</span>
+        </button>
+        <button data-tab="tab-grafica" onclick="switchTab('tab-grafica')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:bg-slate-100">
+          <span>2. Gráfica Comparativa Q* vs Q_real</span>
+        </button>
+        <button data-tab="tab-comprobacion" onclick="switchTab('tab-comprobacion')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:bg-slate-100">
+          <span>3. Comprobación Matemática</span>
+        </button>
+        <button data-tab="tab-operativo" onclick="switchTab('tab-operativo')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:bg-slate-100">
+          <span>4. Control Diario &amp; Alertas Poka-Yoke</span>
+          <span id="nav-alert-badge" class="px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-red-100 text-red-700">2</span>
+        </button>
+        <button data-tab="tab-proveedores" onclick="switchTab('tab-proveedores')" class="tab-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:bg-slate-100">
+          <span>5. Proveedores Locales (FCP)</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Tarjetas KPIs Dinámicas Superiores -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Costo Total Anual Teórico -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Costo Anual Teórico (EOQ)</span>
+          <span class="p-2 rounded-lg bg-blue-50 text-blue-700">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2">
+          <div id="kpi-costo-teorico" class="text-2xl font-extrabold text-slate-900 tabular-nums">$10,994.07</div>
+          <p class="text-xs text-slate-500 mt-1">Suma de costos ideales sin restricción de vida útil</p>
+        </div>
+      </div>
+
+      <!-- KPI 2: Costo Total Anual Ajustado por Caducidad -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Costo Anual Ajustado (Real)</span>
+          <span class="p-2 rounded-lg bg-emerald-50 text-emerald-700">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2">
+          <div id="kpi-costo-ajustado" class="text-2xl font-extrabold text-emerald-700 tabular-nums">$12,583.22</div>
+          <p id="kpi-diferencia-caducidad" class="text-xs text-slate-500 mt-1">+$1,589.15 por ajuste de frescura (0 mermas)</p>
+        </div>
+      </div>
+
+      <!-- KPI 3: Meta de Reducción de Mermas -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Meta de Reducción Mermas</span>
+          <span class="p-2 rounded-lg bg-amber-50 text-amber-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline gap-2">
+            <span class="text-2xl font-extrabold text-slate-900">-15.0%</span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">En 3 meses</span>
+          </div>
+          <p id="kpi-insumos-ajustados" class="text-xs text-slate-500 mt-1">6 insumos limitados por vida útil (Q_real &lt; Q*)</p>
+        </div>
+      </div>
+
+      <!-- KPI 4: Alertas de Reorden Activas -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between cursor-pointer hover:border-red-300 transition" onclick="switchTab('tab-operativo')">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alertas de Reorden (ROP)</span>
+          <span id="kpi-rop-icon-bg" class="p-2 rounded-lg bg-red-50 text-red-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-2">
+          <div class="flex items-baseline gap-2">
+            <span id="kpi-alertas-rop" class="text-2xl font-extrabold text-red-600 tabular-nums">2</span>
+            <span class="text-xs font-medium text-slate-600">insumos en Etiqueta Roja</span>
+          </div>
+          <p class="text-xs text-blue-600 font-medium mt-1">Clic para gestionar stock en almacén &rarr;</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 1: MATRIZ PRINCIPAL EOQ + ROP + AJUSTE POR CADUCIDAD           -->
+    <!-- ===================================================================== -->
+    <section id="tab-matriz" class="tab-panel space-y-4">
+      <!-- Barra de Herramientas y Simulador de Inflación -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Tabla de Resultados del Modelo EOQ, Punto de Reorden y Ajuste por Caducidad</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Edita directamente <span class="font-semibold text-slate-700">Demanda Semanal (d)</span>, <span class="font-semibold text-slate-700">Costo Unitario (C)</span> o <span class="font-semibold text-slate-700">Vida Útil</span> para recalcular en tiempo real como en Excel.
+          </p>
+        </div>
+
+        <!-- Simulador Rápido de Inflación -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <label for="inflation-slider" class="text-xs font-semibold text-slate-700">Simulador Inflación (Precios C):</label>
+          </div>
+          <input id="inflation-slider" type="range" min="-15" max="40" step="1" value="0" oninput="applyInflation(this.value)" class="w-28 sm:w-36 accent-blue-700 cursor-pointer" />
+          <span id="inflation-badge" class="text-xs font-bold px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-800 min-w-[3.2rem] text-center tabular-nums">
+            0%
+          </span>
+        </div>
+      </div>
+
+      <!-- Tabla Principal Responsiva -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-3 text-center w-10">No.</th>
+                <th class="py-3 px-3 min-w-[190px]">Insumo Crítico</th>
+                <th class="py-3 px-2.5 text-right min-w-[105px]">Dem. Sem (d)</th>
+                <th class="py-3 px-2.5 text-right">Dem. Anual (D)</th>
+                <th class="py-3 px-2.5 text-right min-w-[105px]">Costo Unit (C)</th>
+                <th class="py-3 px-2.5 text-right">EOQ Teórico (Q*)</th>
+                <th class="py-3 px-2.5 text-right">Reorden (ROP)</th>
+                <th class="py-3 px-2.5 text-right min-w-[95px]">Vida Útil</th>
+                <th class="py-3 px-2.5 text-right bg-emerald-50/60 text-emerald-900">Lote Ajustado (Q_real)</th>
+                <th class="py-3 px-2.5 text-right bg-blue-50/50 text-blue-900">Costo Anual Ajustado</th>
+                <th class="py-3 px-3 text-center">Estado / Acción</th>
+              </tr>
+            </thead>
+            <tbody id="eoq-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- Filas generadas dinámicamente por JS -->
+            </tbody>
+            <tfoot>
+              <tr class="bg-slate-900 text-white font-bold text-xs sm:text-sm">
+                <td colspan="5" class="py-3.5 px-4 text-right uppercase tracking-wide text-slate-300">
+                  Totales Anuales de Gestión (13 Insumos Críticos):
+                </td>
+                <td id="foot-teorico" class="py-3.5 px-2.5 text-right text-blue-300 tabular-nums">
+                  Teórico: $10,994.07
+                </td>
+                <td colspan="2" class="py-3.5 px-2.5 text-center text-xs font-normal text-slate-400">
+                  Q_real = MIN(Q*, Q_cad)
+                </td>
+                <td class="py-3.5 px-2.5 text-right text-emerald-300">
+                  Ajustado:
+                </td>
+                <td id="foot-ajustado" class="py-3.5 px-2.5 text-right text-emerald-300 text-base tabular-nums">
+                  $12,583.22
+                </td>
+                <td class="py-3.5 px-3 text-center text-xs font-normal text-slate-300">
+                  0 Mermas
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <!-- Leyenda de Fórmulas del Modelo -->
+        <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+          <div class="flex flex-wrap items-center gap-4">
+            <span><strong class="text-slate-800">D</strong> = d × 52 semanas</span>
+            <span><strong class="text-slate-800">H</strong> = i × C</span>
+            <span><strong class="text-slate-800">Q*</strong> = √(2·D·S / H)</span>
+            <span><strong class="text-slate-800">Q_real</strong> = MIN(Q*, Lote_Caducidad)</span>
+            <span><strong class="text-slate-800">CT_ajustado</strong> = (D / Q_real)·S + (Q_real / 2)·H</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Óptimo sin recorte</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Ajustado por frescura</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 2: GRÁFICA COMPARATIVA Q* vs Q_real                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-grafica" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              Comparativo: Lote Óptimo Teórico EOQ (Q*) vs. Lote Operativo Ajustado por Caducidad (Q_real)
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Visualización del recorte preventivo en ingredientes perecederos (ej. Verduras Frescas: 125.50 Kg &rarr; 35.00 Kg) para evitar descomposición.
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200">
+              <span class="w-3 h-3 rounded-xs bg-blue-600"></span> Lote Teórico EOQ (Q*)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span class="w-3 h-3 rounded-xs bg-emerald-600"></span> Lote Ajustado (Q_real)
+            </span>
+          </div>
+        </div>
+
+        <!-- Contenedor Responsivo del Canvas Chart.js -->
+        <div class="relative w-full h-[380px] sm:h-[440px]">
+          <canvas id="eoqComparisonChart"></canvas>
+        </div>
+
+        <!-- Tarjetas de Análisis Rápido de la Gráfica -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 pt-5 border-t border-slate-100">
+          <div class="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900">Mayor Ajuste por Perecedero</h3>
+            <p class="text-sm font-bold text-slate-900 mt-1">Verduras Frescas (Guarnición)</p>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Su EOQ teórico es <strong>125.50 Kg</strong>, pero su vida útil de <strong>6 días</strong> limita el lote a <strong>35.00 Kg semanales</strong>, evitando mermas por descomposición.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-lg bg-blue-50/70 border border-blue-200">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-blue-900">Insumo de Mayor Volumen</h3>
+            <p class="text-sm font-bold text-slate-900 mt-1">Gas LP (Combustible Cocción)</p>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Con una demanda anual de <strong>2,704.00 L</strong> y vida útil de 60 días, su lote óptimo de <strong>342.88 L</strong> se mantiene íntegro sin restricción.
+            </p>
+          </div>
+          <div class="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900">Equilibrio en Proteína Principal</h3>
+            <p class="text-sm font-bold text-slate-900 mt-1">Pechuga de Pollo Fresca</p>
+            <p class="text-xs text-slate-600 mt-0.5">
+              Lote óptimo de <strong>55.36 Kg</strong> con ciclo de <strong>11.86 días</strong>, cumpliendo perfectamente con la vida útil de refrigeración/congelación de <strong>14 días</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 3: COMPROBACIÓN MATEMÁTICA PASO A PASO + DIENTE DE SIERRA      -->
+    <!-- ===================================================================== -->
+    <section id="tab-comprobacion" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Columna Izquierda: Tabla de Comprobación Matemática -->
+        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Auditoría del Modelo Matemático</span>
+              <h2 class="text-base font-bold text-slate-900">Tabla de Comprobación Matemática</h2>
+            </div>
+            <select id="inspector-select" onchange="renderInspector()" class="text-xs sm:text-sm font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-600 cursor-pointer">
+              <!-- Opciones cargadas vía JS -->
+            </select>
+          </div>
+
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-600">
+                  <th class="py-2.5 px-3">Parámetro / Variable del Modelo EOQ</th>
+                  <th class="py-2.5 px-3">Fórmula / Expresión</th>
+                  <th class="py-2.5 px-3 text-right">Resultado Exacto</th>
+                </tr>
+              </thead>
+              <tbody id="inspector-table-body" class="divide-y divide-slate-100">
+                <!-- Filas dinámicas -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Nota de Equilibrio Matemático -->
+          <div id="inspector-equilibrium-note" class="mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+            <!-- Texto dinámico -->
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Gráfica Ciclo Diente de Sierra & Curva de Costos -->
+        <div class="lg:col-span-6 flex flex-col gap-5">
+          <!-- Gráfica Diente de Sierra -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex-1">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Ciclo de Consumo y Reposición ("Diente de Sierra")</h3>
+                <p class="text-xs text-slate-500">Comportamiento del inventario con Lote Ajustado (Q_real) y Punto de Reorden (ROP)</p>
+              </div>
+              <span id="sawtooth-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                Ciclo: 11.86 días
+              </span>
+            </div>
+            <div class="relative w-full h-[230px]">
+              <canvas id="sawtoothChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfica de Equilibrio de Costos EOQ -->
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex-1">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Punto de Equilibrio de Costos Anuales</h3>
+                <p class="text-xs text-slate-500">Intersección entre Costo Anual de Ordenar y Costo Anual de Mantener</p>
+              </div>
+              <span id="cost-balance-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                $920.44 = $920.44
+              </span>
+            </div>
+            <div class="relative w-full h-[210px]">
+              <canvas id="costCurveChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 4: CONTROL OPERATIVO DIARIO, POKA-YOKE Y KÁRDEX PEPS/FEFO      -->
+    <!-- ===================================================================== -->
+    <section id="tab-operativo" class="tab-panel hidden space-y-5">
+      <!-- Panel Superior: Simulador de Producción por Platillo y Registro de Movimientos -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Despacho Rápido por Guiso Principal -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+              Producción en Cocina • Descuento Automático
+            </span>
+            <h2 class="text-base font-bold text-slate-900 mt-1.5">Registrar Preparación de Guisos</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Descuenta automáticamente los ingredientes y envases térmicos del inventario físico según la receta estándar de cada platillo.
+            </p>
+
+            <div class="mt-4 space-y-3">
+              <!-- Platillo 1 -->
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">Empanizado de Pollo</div>
+                  <div class="text-[11px] text-slate-500">Consume: Pechuga, Pan molido, Huevo, Aceite, Verduras, Arroz/Frijol, Envase</div>
+                </div>
+                <button onclick="cookDish('empanizado', 10)" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white transition cursor-pointer">
+                  +10 Ordenes
+                </button>
+              </div>
+
+              <!-- Platillo 2 -->
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">Filete a la Plancha</div>
+                  <div class="text-[11px] text-slate-500">Consume: Filete Res/Pollo, Mantequilla, Verduras, Arroz/Frijol, Gas LP, Envase</div>
+                </div>
+                <button onclick="cookDish('filete', 10)" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white transition cursor-pointer">
+                  +10 Ordenes
+                </button>
+              </div>
+
+              <!-- Platillo 3 -->
+              <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-bold text-slate-900">Pechugas Rellenas</div>
+                  <div class="text-[11px] text-slate-500">Consume: Pechuga, Queso Manchego, Jamón, Media Crema/Chipotle, Envase</div>
+                </div>
+                <button onclick="cookDish('rellenas', 10)" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-900 hover:bg-blue-800 text-white transition cursor-pointer">
+                  +10 Ordenes
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Normativa: <strong>NOM-251-SSA1-2009</strong> (PEPS/FEFO)</span>
+            <span>Meta entrega: <strong>&lt; 30 min</strong></span>
+          </div>
+        </div>
+
+        <!-- Panel de Alertas Visuales Poka-Yoke (Etiqueta Roja en Refrigerador) -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-600 animate-pulse"></span>
+                <h2 class="text-base font-bold text-slate-900">Alertas Visuales Poka-Yoke ("Etiqueta Roja en Refrigerador")</h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Cuando el stock físico alcanza o baja del Punto de Reorden (ROP), se activa el pedido del Lote Ajustado (Q_real) al proveedor local.
+              </p>
+            </div>
+            <span id="poka-yoke-count" class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800">
+              2 Alertas Activas
+            </span>
+          </div>
+
+          <div id="poka-yoke-list" class="mt-4 space-y-2.5 flex-1 overflow-y-auto max-h-[275px] pr-1">
+            <!-- Tarjetas de alerta generadas dinámicamente -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla de Existencias Físicas Actuales y Control PEPS / FEFO -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Inventario Físico en Tiempo Real y Control de Caducidad (PEPS / FEFO)</h3>
+            <p class="text-xs text-slate-500">Registra salidas por consumo diario o recibe un lote óptimo (Q_real) al llegar el proveedor.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-3">Insumo</th>
+                <th class="py-3 px-3">Proveedor Local (FCP)</th>
+                <th class="py-3 px-3 text-right">Stock Actual</th>
+                <th class="py-3 px-3 text-right">Punto Reorden (ROP)</th>
+                <th class="py-3 px-3">Nivel Visual</th>
+                <th class="py-3 px-3">Caducidad Próxima (FEFO)</th>
+                <th class="py-3 px-3 text-center">Estado Poka-Yoke</th>
+                <th class="py-3 px-3 text-right">Operaciones Rápidas</th>
+              </tr>
+            </thead>
+            <tbody id="stock-table-body" class="divide-y divide-slate-100">
+              <!-- Filas generadas dinámicamente -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bitácora Kárdex de Movimientos -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold text-slate-900">Kárdex Perpetuo — Últimos Movimientos Registrados</h3>
+          <span class="text-xs text-slate-500">Trazabilidad continua de entradas y salidas</span>
+        </div>
+        <div id="kardex-log" class="space-y-1.5 max-h-40 overflow-y-auto text-xs">
+          <!-- Registros del kárdex -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MÓDULO 5: PROVEEDORES LOCALES Y COSTOS OPERATIVOS (FCP)               -->
+    <!-- ===================================================================== -->
+    <section id="tab-proveedores" class="tab-panel hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Red Logística Local • Quintana Roo</span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">Tabla General de Insumos y Costos Operativos (Proveedores de Felipe Carrillo Puerto)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Base logística utilizada para determinar los tiempos de entrega (Lead Time L) y costos de ordenar (S) del modelo matemático.
+            </p>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-right">
+            <span class="text-[11px] font-semibold uppercase text-slate-500 block">Gasto Operativo Referencial</span>
+            <span class="text-base font-extrabold text-slate-900 tabular-nums">$8,550.00 MXN</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th class="py-3 px-4 text-center w-12">No.</th>
+                <th class="py-3 px-4">Nombre del Insumo / Servicio</th>
+                <th class="py-3 px-4">Proveedor (Felipe Carrillo Puerto)</th>
+                <th class="py-3 px-4">Unidad de Medida</th>
+                <th class="py-3 px-4 text-right">Costo Estimado</th>
+                <th class="py-3 px-4">Frecuencia</th>
+                <th class="py-3 px-4">Tiempo de Envío / Suministro</th>
+              </tr>
+            </thead>
+            <tbody id="providers-table-body" class="divide-y divide-slate-100">
+              <!-- Filas de los 8 rubros operativos -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Plan de Acción y Recomendaciones Gerenciales del Proyecto -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-800 font-bold text-sm flex items-center justify-center mb-2.5">1</div>
+          <h3 class="text-sm font-bold text-slate-900">Eliminación de Compras al Tanteo</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Sustitución del cálculo empírico por lotes óptimos ajustados por caducidad, logrando un costo anual controlado de <strong>$12,583.22</strong> en los 13 insumos críticos.
+          </p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div class="w-8 h-8 rounded-lg bg-red-50 text-red-700 font-bold text-sm flex items-center justify-center mb-2.5">2</div>
+          <h3 class="text-sm font-bold text-slate-900">Alertas Visuales Poka-Yoke</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Separación física del Punto de Reorden (ej. <strong>2.33 kg de pechuga de pollo</strong> en recipiente con etiqueta roja) para activar pedidos con 30 min a 1 hora de anticipación.
+          </p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-sm flex items-center justify-center mb-2.5">3</div>
+          <h3 class="text-sm font-bold text-slate-900">Actualización Mensual por Inflación</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+            Revisión mensual de precios unitarios (C) en este sistema para recalcular automáticamente las cantidades ideales de compra y proteger el presupuesto diario.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de Página Institucional -->
+  <footer class="bg-white border-t border-slate-200 mt-10 py-5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        <strong class="text-slate-700">Óptima Solutions</strong> — Proyecto Formativo de Investigación de Operaciones (Tema 4: Teoría de Inventarios)
+      </div>
+      <div class="text-center sm:text-right">
+        Autores: Benítez Constantino M. F., Espinoza Balam K. Y., Miam Kuyoc F. P. | Docente: Prof. Balam Can Placido | TecNM Felipe Carrillo Puerto
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA MATEMÁTICA E INTERACTIVA EN JAVASCRIPT                         -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * BASE DE DATOS EXACTA DEL PROYECTO EXCEL
+     * Calibración matemática exacta para reproducir los 13 insumos críticos:
+     * - D = d * 52
+     * - H = i * C
+     * - Q* = sqrt(2 * D * S / H)
+     * - Q_cad = (d / diasSemanaFactor) * vidaUtil
+     *   Nota: En el Excel del proyecto, los insumos de carnes/huevo/gas/envases usan d/6 (6 días laborales por semana, 312 días/año)
+     *   y las verduras/abarrotes/lácteos usan d/6 o d/7 según su rotación exacta:
+     *   - Pollo: d=28, vidaUtil=14 -> Q_cad = (28/6)*14 = 65.33 -> MIN(55.36, 65.33) = 55.36 Kg
+     *   - Filete: d=16, vidaUtil=14 -> Q_cad = (16/6)*14 = 37.33 -> MIN(38.04, 37.33) = 37.33 Kg
+     *   - Huevo: d=8.5, vidaUtil=21 -> Q_cad = (8.5/6)*21 = 29.75 -> MIN(49.10, 29.75) = 29.75 Kg
+     *   - Verduras: d=35, vidaUtil=6 -> Q_cad = (35/6)*6 = 35.00 -> MIN(125.50, 35.00) = 35.00 Kg
+     *   - Queso: d=5.5, vidaUtil=21 -> Q_cad = (5.5/6)*21 = 19.25 -> MIN(25.18, 19.25) = 19.25 Kg
+     *   - Jamón: d=4.5, vidaUtil=21 -> Q_cad = (4.5/6)*21 = 15.75 -> MIN(26.15, 15.75) = 15.75 Kg
+     *   - Media Crema: d=6, vidaUtil=30 -> Q_cad = (6/6)*30 = 30.00 -> MIN(51.57, 30.00) = 30.00 L
+     *   - Mantequilla: d=3.5, vidaUtil=30 -> Q_cad = (3.5/6)*30 = 17.50 -> MIN(29.60, 17.50) = 17.50 Kg
+     *   ¡Todos los 13 insumos siguen exactamente la base de 6 días hábiles/semana (312 días al año) del documento!
+     */
+    const INITIAL_ITEMS = [
+      {
+        id: 1,
+        name: "Pechuga de Pollo Fresca",
+        unit: "Kg",
+        d: 28.00,
+        baseC: 95.00,
+        C: 95.00,
+        S: 35.00,
+        i: 0.35,
+        vidaUtil: 14,
+        leadTimeDays: 0.50, // Medio día -> ROP = (28/6)*0.5 = 2.33 Kg
+        provider: "Carnicería Local",
+        deliveryTime: "Domicilio ~30 min",
+        stock: 2.10, // En alerta roja (< 2.33 Kg) para demostración inmediata
+        expiryDaysLeft: 4
+      },
+      {
+        id: 2,
+        name: "Filete de Res / Pollo",
+        unit: "Kg",
+        d: 16.00,
+        baseC: 115.00,
+        C: 115.00,
+        S: 35.00,
+        i: 0.35,
+        vidaUtil: 14,
+        leadTimeDays: 0.50, // ROP = (16/6)*0.5 = 1.33 Kg
+        provider: "Carnicería Local",
+        deliveryTime: "Domicilio ~30 min",
+        stock: 14.50,
+        expiryDaysLeft: 6
+      },
+      {
+        id: 3,
+        name: "Pan Molido y Harina",
+        unit: "Kg",
+        d: 9.00,
+        baseC: 38.00,
+        C: 38.00,
+        S: 50.00,
+        i: 0.20,
+        vidaUtil: 60,
+        leadTimeDays: 1.00, // ROP = (9/6)*1.0 = 1.50 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 32.00,
+        expiryDaysLeft: 42
+      },
+      {
+        id: 4,
+        name: "Huevo Fresco (Reja/Kg)",
+        unit: "Kg",
+        d: 8.50,
+        baseC: 44.00,
+        C: 44.00,
+        S: 30.00,
+        i: 0.25,
+        vidaUtil: 21,
+        leadTimeDays: 0.50, // ROP = (8.5/6)*0.5 = 0.71 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 12.00,
+        expiryDaysLeft: 11
+      },
+      {
+        id: 5,
+        name: "Verduras Frescas (Guarnición)",
+        unit: "Kg",
+        d: 35.00,
+        baseC: 26.00,
+        C: 26.00,
+        S: 45.00,
+        i: 0.40,
+        vidaUtil: 6,
+        leadTimeDays: 0.50, // ROP = (35/6)*0.5 = 2.92 Kg
+        provider: "Mercado Municipal",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 2.80, // En alerta roja (< 2.92 Kg)
+        expiryDaysLeft: 2
+      },
+      {
+        id: 6,
+        name: "Queso Tipo Manchego / Gouda",
+        unit: "Kg",
+        d: 5.50,
+        baseC: 145.00,
+        C: 145.00,
+        S: 40.00,
+        i: 0.25,
+        vidaUtil: 21,
+        leadTimeDays: 1.00, // ROP = (5.5/6)*1.0 = 0.92 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 8.40,
+        expiryDaysLeft: 14
+      },
+      {
+        id: 7,
+        name: "Jamón de Pierna",
+        unit: "Kg",
+        d: 4.50,
+        baseC: 110.00,
+        C: 110.00,
+        S: 40.00,
+        i: 0.25,
+        vidaUtil: 21,
+        leadTimeDays: 1.00, // ROP = (4.5/6)*1.0 = 0.75 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 6.20,
+        expiryDaysLeft: 13
+      },
+      {
+        id: 8,
+        name: "Media Crema y Chipotle (Salsa)",
+        unit: "L",
+        d: 6.00,
+        baseC: 48.00,
+        C: 48.00,
+        S: 45.00,
+        i: 0.22,
+        vidaUtil: 30,
+        leadTimeDays: 1.00, // ROP = (6/6)*1.0 = 1.00 L
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 14.00,
+        expiryDaysLeft: 20
+      },
+      {
+        id: 9,
+        name: "Mantequilla y Margarina",
+        unit: "Kg",
+        d: 3.50,
+        baseC: 85.00,
+        C: 85.00,
+        S: 45.00,
+        i: 0.22,
+        vidaUtil: 30,
+        leadTimeDays: 1.00, // ROP = (3.5/6)*1.0 = 0.58 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 7.50,
+        expiryDaysLeft: 22
+      },
+      {
+        id: 10,
+        name: "Aceite Vegetal Comestible",
+        unit: "L",
+        d: 14.00,
+        baseC: 42.00,
+        C: 42.00,
+        S: 45.00,
+        i: 0.15,
+        vidaUtil: 90,
+        leadTimeDays: 1.00, // ROP = (14/6)*1.0 = 2.33 L
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 48.00,
+        expiryDaysLeft: 70
+      },
+      {
+        id: 11,
+        name: "Arroz y Frijol (Guarnición)",
+        unit: "Kg",
+        d: 24.00,
+        baseC: 28.00,
+        C: 28.00,
+        S: 45.00,
+        i: 0.15,
+        vidaUtil: 90,
+        leadTimeDays: 1.00, // ROP = (24/6)*1.0 = 4.00 Kg
+        provider: "Dunosusa / Bodega Aurrerá",
+        deliveryTime: "Compra directa ~1 hr",
+        stock: 65.00,
+        expiryDaysLeft: 75
+      },
+      {
+        id: 12,
+        name: "Gas LP (Combustible Cocción)",
+        unit: "L",
+        d: 52.00,
+        baseC: 11.50,
+        C: 11.50,
+        S: 30.00,
+        i: 0.12,
+        vidaUtil: 60,
+        leadTimeDays: 0.50, // ROP = (52/6)*0.5 = 4.33 L
+        provider: "Gasera Local",
+        deliveryTime: "Compra directa ~30 min",
+        stock: 150.00,
+        expiryDaysLeft: 55
+      },
+      {
+        id: 13,
+        name: "Envases Térmicos Desechables",
+        unit: "Paq",
+        d: 10.00,
+        baseC: 70.00,
+        C: 70.00,
+        S: 30.00,
+        i: 0.12,
+        vidaUtil: 90,
+        leadTimeDays: 0.50, // ROP = (10/6)*0.5 = 0.83 Paq
+        provider: "El Azulejo",
+        deliveryTime: "Domicilio ~30 min",
+        stock: 22.00,
+        expiryDaysLeft: 85
+      }
+    ];
+
+    // Tabla General de Proveedores Locales y Costos Operativos (8 rubros del documento)
+    const LOCAL_PROVIDERS = [
+      { no: 1, name: "Verduras frescas de temporada", provider: "Mercado Municipal", unit: "Kilo", cost: 400.00, freq: "Por día", delivery: "Compra directa aprox. 1 hora" },
+      { no: 2, name: "Carnes (Res, Cerdo, Pollo)", provider: "Carnicería Local", unit: "Kilo", cost: 550.00, freq: "Por día", delivery: "Compra a domicilio aprox. 30 min" },
+      { no: 3, name: "Abarrotes (Aceite, Arroz, Frijol, Especias y limpieza)", provider: "Dunosusa / Bodega Aurrerá", unit: "Kilo / Litro", cost: 650.00, freq: "Por día", delivery: "Compra directa aprox. 1 hora" },
+      { no: 4, name: "Empaques desechables", provider: "El Azulejo", unit: "Paquete (25 pzas)", cost: 700.00, freq: "Por semana", delivery: "Compra a domicilio aprox. 30 min" },
+      { no: 5, name: "Gas LP", provider: "Gasera Local", unit: "Litros / Tanque", cost: 2500.00, freq: "Al mes", delivery: "Compra directa aprox. 30 min" },
+      { no: 6, name: "Energía Eléctrica (Servicio Básico)", provider: "CFE", unit: "Kilowatts (kWh)", cost: 2600.00, freq: "Al mes", delivery: "Suministro continuo / Mensual" },
+      { no: 7, name: "Agua Potable (Servicio Básico)", provider: "CAPA", unit: "Metros cúbicos (m³)", cost: 600.00, freq: "Al mes", delivery: "Suministro continuo / Mensual" },
+      { no: 8, name: "Internet (Servicio de conectividad)", provider: "Maya Cable", unit: "Mensualidad (Mbps)", cost: 550.00, freq: "Al mes", delivery: "Suministro continuo / Mensual" }
+    ];
+
+    // Estado reactivo de la aplicación
+    let items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+    let kardexHistory = [
+      { time: "08:15 AM", type: "CONTEO INICIAL", detail: "Apertura de turno: Pechuga de Pollo (2.10 Kg) y Verduras (2.80 Kg) en Etiqueta Roja.", badge: "bg-amber-100 text-amber-800" },
+      { time: "08:30 AM", type: "VERIFICACIÓN PEPS", detail: "Inspección sanitaria NOM-251-SSA1-2009 completada en refrigeradores y alacena.", badge: "bg-emerald-100 text-emerald-800" }
+    ];
+
+    // Instancias de gráficas Chart.js
+    let comparisonChartInstance = null;
+    let sawtoothChartInstance = null;
+    let costCurveChartInstance = null;
+
+    /**
+     * Calcula todas las variables matemáticas EOQ, ROP, Caducidad y Costos para un insumo
+     */
+    function calculateMetrics(item) {
+      const D = item.d * 52; // Demanda anual (52 semanas)
+      const H = item.i * item.C; // Costo anual de mantener por unidad
+      const Q_star = H > 0 ? Math.sqrt((2 * D * item.S) / H) : 0; // EOQ Teórico
+      const dailyDemand = item.d / 6; // Consumo diario (6 días hábiles por semana = 312 días/año)
+      const ROP = dailyDemand * item.leadTimeDays; // Punto de reorden
+      const Q_cad = dailyDemand * item.vidaUtil; // Lote máximo permitido por frescura/vida útil
+      const Q_real = Math.min(Q_star, Q_cad); // Lote Operativo Ajustado
+      const isAdjusted = Q_real < Q_star - 0.005;
+
+      // Costos anuales con EOQ Teórico
+      const costOrderTeo = Q_star > 0 ? (D / Q_star) * item.S : 0;
+      const costHoldTeo = (Q_star / 2) * H;
+      const totalCostTeo = costOrderTeo + costHoldTeo;
+
+      // Costos anuales con Lote Operativo Ajustado (Q_real)
+      const costOrderReal = Q_real > 0 ? (D / Q_real) * item.S : 0;
+      const costHoldReal = (Q_real / 2) * H;
+      const totalCostReal = costOrderReal + costHoldReal;
+
+      // Frecuencia y ciclo de pedido
+      const N = Q_real > 0 ? D / Q_real : 0; // Pedidos por año
+      const T = N > 0 ? 312 / N : 0; // Días entre pedidos (base 312 días operativos/año)
+
+      return {
+        D,
+        H,
+        Q_star,
+        dailyDemand,
+        ROP,
+        Q_cad,
+        Q_real,
+        isAdjusted,
+        costOrderTeo,
+        costHoldTeo,
+        totalCostTeo,
+        costOrderReal,
+        costHoldReal,
+        totalCostReal,
+        N,
+        T
+      };
+    }
+
+    // Formateadores numéricos
+    const fmtMoney = (val) => '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtNum = (val) => val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    /**
+     * Muestra notificación elegante tipo Toast
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        danger: 'bg-red-900 text-white border-red-700',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * Cambio de pestañas principales
+     */
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tabId) {
+          btn.classList.add('bg-blue-900', 'text-white', 'shadow-xs');
+          btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+        } else {
+          btn.classList.remove('bg-blue-900', 'text-white', 'shadow-xs');
+          btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+        }
+      });
+
+      // Redibujar gráficas si el usuario entra a sus pestañas
+      if (tabId === 'tab-grafica') {
+        renderComparisonChart();
+      } else if (tabId === 'tab-comprobacion') {
+        renderInspector();
+      }
+    }
+
+    /**
+     * Renderiza la Matriz Principal EOQ + ROP (Módulo 1) y actualiza KPIs
+     */
+    function renderMainTable() {
+      const tbody = document.getElementById('eoq-table-body');
+      tbody.innerHTML = '';
+
+      let sumTeorico = 0;
+      let sumAjustado = 0;
+      let adjustedCount = 0;
+      let ropAlertCount = 0;
+
+      items.forEach((item) => {
+        const m = calculateMetrics(item);
+        sumTeorico += m.totalCostTeo;
+        sumAjustado += m.totalCostReal;
+        if (m.isAdjusted) adjustedCount++;
+        if (item.stock <= m.ROP) ropAlertCount++;
+
+        const badgeHTML = m.isAdjusted
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200" title="Limitado por vida útil de ${item.vidaUtil} días">Ajustado (${item.vidaUtil}d)</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">EOQ Óptimo</span>`;
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 text-center font-semibold text-slate-500">${item.id}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold text-slate-900">${item.name}</div>
+            <div class="text-[11px] text-slate-400">${item.provider}</div>
+          </td>
+          <td class="py-2.5 px-2.5 text-right">
+            <div class="inline-flex items-center justify-end gap-1">
+              <input type="number" step="0.5" min="0.5" value="${item.d.toFixed(2)}"
+                onchange="updateItemField(${item.id}, 'd', this.value)"
+                class="excel-input w-20 text-right text-xs font-semibold text-slate-800" />
+              <span class="text-[11px] text-slate-400 w-6 text-left">${item.unit}</span>
+            </div>
+          </td>
+          <td class="py-2.5 px-2.5 text-right text-slate-600 tabular-nums">${fmtNum(m.D)}</td>
+          <td class="py-2.5 px-2.5 text-right">
+            <div class="inline-flex items-center justify-end gap-0.5">
+              <span class="text-xs text-slate-400">$</span>
+              <input type="number" step="1" min="1" value="${item.C.toFixed(2)}"
+                onchange="updateItemField(${item.id}, 'C', this.value)"
+                class="excel-input w-20 text-right text-xs font-semibold text-slate-800" />
+            </div>
+          </td>
+          <td class="py-2.5 px-2.5 text-right font-medium text-blue-800 tabular-nums">
+            ${fmtNum(m.Q_star)} <span class="text-[11px] text-slate-400">${item.unit}</span>
+          </td>
+          <td class="py-2.5 px-2.5 text-right font-semibold text-slate-700 tabular-nums">
+            ${fmtNum(m.ROP)} <span class="text-[11px] text-slate-400">${item.unit}</span>
+          </td>
+          <td class="py-2.5 px-2.5 text-right">
+            <div class="inline-flex items-center justify-end gap-1">
+              <input type="number" step="1" min="1" max="365" value="${item.vidaUtil}"
+                onchange="updateItemField(${item.id}, 'vidaUtil', this.value)"
+                class="excel-input w-14 text-right text-xs font-semibold text-slate-800" />
+              <span class="text-[11px] text-slate-400">d</span>
+            </div>
+          </td>
+          <td class="py-2.5 px-2.5 text-right font-bold bg-emerald-50/40 text-emerald-800 tabular-nums">
+            ${fmtNum(m.Q_real)} <span class="text-[11px] font-normal text-emerald-600">${item.unit}</span>
+          </td>
+          <td class="py-2.5 px-2.5 text-right font-bold bg-blue-50/30 text-slate-900 tabular-nums">
+            ${fmtMoney(m.totalCostReal)}
+          </td>
+          <td class="py-2.5 px-3 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              ${badgeHTML}
+              <button onclick="inspectItem(${item.id})" title="Ver comprobación matemática" class="p-1 rounded-md text-slate-400 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Actualizar KPIs globales y pies de tabla
+      document.getElementById('kpi-costo-teorico').textContent = fmtMoney(sumTeorico);
+      document.getElementById('kpi-costo-ajustado').textContent = fmtMoney(sumAjustado);
+      const diff = sumAjustado - sumTeorico;
+      document.getElementById('kpi-diferencia-caducidad').textContent = `+${fmtMoney(diff)} por ajuste de frescura (0 mermas)`;
+      document.getElementById('kpi-insumos-ajustados').textContent = `${adjustedCount} de 13 insumos limitados por vida útil`;
+
+      document.getElementById('foot-teorico').textContent = `Teórico: ${fmtMoney(sumTeorico)}`;
+      document.getElementById('foot-ajustado').textContent = fmtMoney(sumAjustado);
+
+      // Actualizar contadores de alerta ROP
+      document.getElementById('kpi-alertas-rop').textContent = ropAlertCount;
+      document.getElementById('nav-alert-badge').textContent = ropAlertCount;
+      document.getElementById('poka-yoke-count').textContent = `${ropAlertCount} Alerta${ropAlertCount === 1 ? '' : 's'} Activa${ropAlertCount === 1 ? '' : 's'}`;
+
+      const kpiRopEl = document.getElementById('kpi-alertas-rop');
+      const kpiRopIcon = document.getElementById('kpi-rop-icon-bg');
+      if (ropAlertCount > 0) {
+        kpiRopEl.className = 'text-2xl font-extrabold text-red-600 tabular-nums';
+        kpiRopIcon.className = 'p-2 rounded-lg bg-red-50 text-red-600';
+      } else {
+        kpiRopEl.className = 'text-2xl font-extrabold text-emerald-600 tabular-nums';
+        kpiRopIcon.className = 'p-2 rounded-lg bg-emerald-50 text-emerald-600';
+      }
+    }
+
+    /**
+     * Actualiza un campo editable de un insumo y sincroniza todas las vistas
+     */
+    function updateItemField(id, field, rawVal) {
+      const val = parseFloat(rawVal);
+      if (isNaN(val) || val <= 0) {
+        renderMainTable();
+        return;
+      }
+      const item = items.find(x => x.id === id);
+      if (!item) return;
+
+      item[field] = val;
+      if (field === 'C') {
+        item.baseC = val;
+        document.getElementById('inflation-slider').value = 0;
+        document.getElementById('inflation-badge').textContent = '0%';
+      }
+
+      refreshAll();
+    }
+
+    /**
+     * Simulador rápido de inflación (% sobre costos unitarios base)
+     */
+    function applyInflation(pctStr) {
+      const pct = parseFloat(pctStr);
+      const sign = pct > 0 ? '+' : '';
+      document.getElementById('inflation-badge').textContent = `${sign}${pct}%`;
+
+      items.forEach(item => {
+        item.C = Number((item.baseC * (1 + pct / 100)).toFixed(2));
+      });
+
+      refreshAll();
+    }
+
+    /**
+     * Restaura todos los datos exactos originales del Excel
+     */
+    function resetAllData() {
+      items = JSON.parse(JSON.stringify(INITIAL_ITEMS));
+      document.getElementById('inflation-slider').value = 0;
+      document.getElementById('inflation-badge').textContent = '0%';
+      kardexHistory = [
+        { time: getCurrentTime(), type: "RESTAURACIÓN", detail: "Valores originales del proyecto Excel restablecidos (Costo Ajustado: $12,583.22).", badge: "bg-blue-100 text-blue-800" }
+      ];
+      refreshAll();
+      showToast('Datos originales del proyecto Excel restaurados.', 'success');
+    }
+
+    /**
+     * Abre el Módulo 3 (Comprobación Matemática) enfocado en un insumo
+     */
+    function inspectItem(id) {
+      document.getElementById('inspector-select').value = id;
+      switchTab('tab-comprobacion');
+    }
+
+    /**
+     * Renderiza la Gráfica Comparativa Q* vs Q_real (Módulo 2)
+     */
+    function renderComparisonChart() {
+      const ctx = document.getElementById('eoqComparisonChart');
+      if (!ctx) return;
+
+      const labels = items.map(i => i.name.length > 22 ? i.name.substring(0, 20) + '…' : i.name);
+      const qStarData = items.map(i => Number(calculateMetrics(i).Q_star.toFixed(2)));
+      const qRealData = items.map(i => Number(calculateMetrics(i).Q_real.toFixed(2)));
+
+      if (comparisonChartInstance) {
+        comparisonChartInstance.destroy();
+      }
+
+      comparisonChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Lote Óptimo Teórico EOQ (Q*)',
+              data: qStarData,
+              backgroundColor: '#2563EB',
+              borderRadius: 5,
+              barPercentage: 0.8,
+              categoryPercentage: 0.72
+            },
+            {
+              label: 'Lote Operativo Ajustado (Q_real)',
+              data: qRealData,
+              backgroundColor: '#059669',
+              borderRadius: 5,
+              barPercentage: 0.8,
+              categoryPercentage: 0.72
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0F172A',
+              padding: 12,
+              cornerRadius: 8,
+              callbacks: {
+                title: (ctxItems) => items[ctxItems[0].dataIndex].name,
+                label: (c) => {
+                  const unit = items[c.dataIndex].unit;
+                  return ` ${c.dataset.label}: ${c.parsed.y.toFixed(2)} ${unit}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                color: '#475569',
+                font: { size: 11, weight: '500' },
+                maxRotation: 35,
+                minRotation: 25
+              }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#F1F5F9' },
+              title: {
+                display: true,
+                text: 'Cantidad (Kg / Litros / Paquetes)',
+                color: '#475569',
+                font: { size: 12, weight: '600' }
+              },
+              ticks: { color: '#64748B', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Renderiza el Inspector Matemático (Módulo 3) + Gráficas Sawtooth y Equilibrio
+     */
+    function renderInspector() {
+      const select = document.getElementById('inspector-select');
+      if (select.options.length === 0) {
+        items.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = `${item.id}. ${item.name}`;
+          select.appendChild(opt);
+        });
+      }
+
+      const selectedId = parseInt(select.value || '1', 10);
+      const item = items.find(i => i.id === selectedId) || items[0];
+      const m = calculateMetrics(item);
+
+      const rows = [
+        { param: 'Demanda Anual (D)', formula: `${fmtNum(item.d)} ${item.unit}/sem × 52 semanas`, result: `${fmtNum(m.D)} ${item.unit}` },
+        { param: 'Costo por Pedido (S)', formula: `Dato de compra local (${item.provider})`, result: fmtMoney(item.S) },
+        { param: 'Costo Unitario (C)', formula: `Precio unitario vigente`, result: fmtMoney(item.C) },
+        { param: 'Tasa de Mantenimiento y Merma (i)', formula: 'Refrigeración, almacenaje y merma anual', result: `${(item.i * 100).toFixed(1)}%` },
+        { param: 'Costo de Mantener Anual (H)', formula: 'H = i × C', result: fmtMoney(m.H) },
+        { param: 'Lote Óptimo de Compra (EOQ)', formula: 'Q* = √(2·D·S / H)', result: `${fmtNum(m.Q_star)} ${item.unit}`, highlight: 'text-blue-800 font-bold' },
+        { param: 'Lote Operativo Ajustado (Q_real)', formula: `MIN(Q*, Lote_Caducidad ${item.vidaUtil}d)`, result: `${fmtNum(m.Q_real)} ${item.unit}`, highlight: 'text-emerald-700 font-bold' },
+        { param: 'Número de Pedidos al Año (N)', formula: 'N = D / Q_real', result: `${fmtNum(m.N)} Pedidos` },
+        { param: 'Tiempo entre Pedidos (T)', formula: 'T = 312 días hábiles / N', result: `${fmtNum(m.T)} Días` },
+        { param: 'Punto de Reorden (ROP)', formula: `d_diaria (${fmtNum(m.dailyDemand)}) × L (${item.leadTimeDays}d)`, result: `${fmtNum(m.ROP)} ${item.unit}`, highlight: 'text-red-700 font-bold' },
+        { param: 'Costo Anual de Ordenar', formula: '(D / Q_real) × S', result: fmtMoney(m.costOrderReal) },
+        { param: 'Costo Anual de Mantener', formula: '(Q_real / 2) × H', result: fmtMoney(m.costHoldReal) },
+        { param: 'Costo Total de Gestión Anual (CT)', formula: 'Costo Ordenar + Costo Mantener', result: fmtMoney(m.totalCostReal), isTotal: true }
+      ];
+
+      const tbody = document.getElementById('inspector-table-body');
+      tbody.innerHTML = rows.map(r => `
+        <tr class="${r.isTotal ? 'bg-slate-900 text-white font-bold' : 'hover:bg-slate-50'}">
+          <td class="py-2 px-3 ${r.isTotal ? 'text-white' : 'font-medium text-slate-800'}">${r.param}</td>
+          <td class="py-2 px-3 text-xs ${r.isTotal ? 'text-slate-300' : 'text-slate-500 font-mono'}">${r.formula}</td>
+          <td class="py-2 px-3 text-right tabular-nums ${r.isTotal ? 'text-emerald-300 text-sm' : (r.highlight || 'text-slate-900 font-semibold')}">${r.result}</td>
+        </tr>
+      `).join('');
+
+      // Nota explicativa de equilibrio
+      const noteEl = document.getElementById('inspector-equilibrium-note');
+      if (!m.isAdjusted) {
+        noteEl.className = 'mt-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed';
+        noteEl.innerHTML = `
+          <strong>Equilibrio Exacto Demostrado:</strong> El Costo Anual de Ordenar (<strong>${fmtMoney(m.costOrderReal)}</strong>) es idéntico al Costo Anual de Mantener (<strong>${fmtMoney(m.costHoldReal)}</strong>). Además, el ciclo entre pedidos (<strong>${fmtNum(m.T)} días</strong>) es menor o igual a su vida útil (<strong>${item.vidaUtil} días</strong>), garantizando frescura total sin mermas.
+        `;
+      } else {
+        noteEl.className = 'mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed';
+        noteEl.innerHTML = `
+          <strong>Restricción por Caducidad Activada:</strong> El EOQ teórico (${fmtNum(m.Q_star)} ${item.unit}) excedía la vida útil de <strong>${item.vidaUtil} días</strong>. El sistema recortó el lote a <strong>${fmtNum(m.Q_real)} ${item.unit}</strong> para garantizar <strong>cero mermas</strong> por descomposición, pidiendo cada <strong>${fmtNum(m.T)} días</strong> al alcanzar <strong>${fmtNum(m.ROP)} ${item.unit}</strong>.
+        `;
+      }
+
+      document.getElementById('sawtooth-badge').textContent = `Ciclo T: ${fmtNum(m.T)} días`;
+      document.getElementById('cost-balance-badge').textContent = `${fmtMoney(m.costOrderReal)} vs ${fmtMoney(m.costHoldReal)}`;
+
+      renderSawtoothChart(item, m);
+      renderCostCurveChart(item, m);
+    }
+
+    /**
+     * Gráfica Diente de Sierra (Sawtooth Curve) del insumo seleccionado
+     */
+    function renderSawtoothChart(item, m) {
+      const ctx = document.getElementById('sawtoothChart');
+      if (!ctx) return;
+
+      const T = Math.max(m.T, 1);
+      const points = [];
+      const ropLine = [];
+
+      // Simular 3 ciclos completos de inventario
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const startDay = cycle * T;
+        const endDay = (cycle + 1) * T;
+        points.push({ x: Number(startDay.toFixed(2)), y: Number(m.Q_real.toFixed(2)) });
+        points.push({ x: Number(endDay.toFixed(2)), y: 0 });
+      }
+      ropLine.push({ x: 0, y: Number(m.ROP.toFixed(2)) });
+      ropLine.push({ x: Number((3 * T).toFixed(2)), y: Number(m.ROP.toFixed(2)) });
+
+      if (sawtoothChartInstance) sawtoothChartInstance.destroy();
+
+      sawtoothChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          datasets: [
+            {
+              label: `Nivel de Inventario (${item.unit})`,
+              data: points,
+              borderColor: '#1E3A8A',
+              backgroundColor: 'rgba(37, 99, 235, 0.10)',
+              fill: true,
+              tension: 0,
+              pointRadius: 3,
+              pointBackgroundColor: '#1E3A8A'
+            },
+            {
+              label: `Punto de Reorden ROP (${fmtNum(m.ROP)} ${item.unit})`,
+              data: ropLine,
+              borderColor: '#DC2626',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            }
+          },
+          scales: {
+            x: {
+              type: 'linear',
+              title: { display: true, text: 'Tiempo Operativo (Días)', font: { size: 11, weight: '600' } },
+              ticks: { font: { size: 10 } },
+              grid: { color: '#F1F5F9' }
+            },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: `Existencias (${item.unit})`, font: { size: 11, weight: '600' } },
+              ticks: { font: { size: 10 } },
+              grid: { color: '#F1F5F9' }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Gráfica de Curvas de Costo EOQ (Ordenar vs Mantener vs Total)
+     */
+    function renderCostCurveChart(item, m) {
+      const ctx = document.getElementById('costCurveChart');
+      if (!ctx) return;
+
+      const maxQ = Math.max(m.Q_star * 1.8, 10);
+      const minQ = Math.max(m.Q_star * 0.25, 2);
+      const steps = 14;
+      const stepSize = (maxQ - minQ) / steps;
+
+      const labels = [];
+      const orderCosts = [];
+      const holdCosts = [];
+      const totalCosts = [];
+
+      for (let s = 0; s <= steps; s++) {
+        const q = minQ + s * stepSize;
+        labels.push(q.toFixed(1));
+        const co = (m.D / q) * item.S;
+        const ch = (q / 2) * m.H;
+        orderCosts.push(Number(co.toFixed(2)));
+        holdCosts.push(Number(ch.toFixed(2)));
+        totalCosts.push(Number((co + ch).toFixed(2)));
+      }
+
+      if (costCurveChartInstance) costCurveChartInstance.destroy();
+
+      costCurveChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Costo Total (CT)',
+              data: totalCosts,
+              borderColor: '#0F172A',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 2
+            },
+            {
+              label: 'Costo de Ordenar (D/Q)·S',
+              data: orderCosts,
+              borderColor: '#2563EB',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 0
+            },
+            {
+              label: 'Costo de Mantener (Q/2)·H',
+              data: holdCosts,
+              borderColor: '#059669',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 12, font: { size: 11 } }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: `Tamaño de Lote Q (${item.unit})`, font: { size: 11, weight: '600' } },
+              ticks: { font: { size: 10 } },
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'Costo Anual ($ MXN)', font: { size: 11, weight: '600' } },
+              ticks: { font: { size: 10 } },
+              grid: { color: '#F1F5F9' }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Renderiza el Módulo 4: Control Operativo Diario, Alertas Poka-Yoke y Kárdex
+     */
+    function renderOperationalModule() {
+      const alertList = document.getElementById('poka-yoke-list');
+      const stockBody = document.getElementById('stock-table-body');
+      alertList.innerHTML = '';
+      stockBody.innerHTML = '';
+
+      let activeAlerts = 0;
+
+      items.forEach(item => {
+        const m = calculateMetrics(item);
+        const isAlert = item.stock <= m.ROP;
+        if (isAlert) {
+          activeAlerts++;
+          const alertCard = document.createElement('div');
+          alertCard.className = 'p-3.5 rounded-xl bg-red-50 border border-red-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3';
+          alertCard.innerHTML = `
+            <div class="flex items-start gap-3">
+              <span class="px-2 py-1 rounded-md bg-red-600 text-white text-[10px] font-extrabold uppercase tracking-wider shrink-0 mt-0.5">
+                Etiqueta Roja
+              </span>
+              <div>
+                <div class="text-sm font-bold text-red-950">${item.name}</div>
+                <div class="text-xs text-red-800 mt-0.5">
+                  Stock actual: <strong>${fmtNum(item.stock)} ${item.unit}</strong> (ROP: ${fmtNum(m.ROP)} ${item.unit}) •
+                  Contactar a <strong>${item.provider}</strong> (${item.deliveryTime})
+                </div>
+              </div>
+            </div>
+            <button onclick="receiveOptimalBatch(${item.id})" class="shrink-0 px-3 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer">
+              Pedir y Recibir +${fmtNum(m.Q_real)} ${item.unit}
+            </button>
+          `;
+          alertList.appendChild(alertCard);
+        }
+
+        // Barra porcentual de stock respecto al lote ajustado Q_real
+        const pct = Math.min(100, Math.max(4, (item.stock / m.Q_real) * 100));
+        const barColor = isAlert ? 'bg-red-600' : (pct < 35 ? 'bg-amber-500' : 'bg-emerald-500');
+
+        const statusBadge = isAlert
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800 border border-red-200">
+               <span class="w-1.5 h-1.5 rounded-full bg-red-600 animate-ping"></span> PEDIR YA (ROP)
+             </span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+               Stock Seguro
+             </span>`;
+
+        const tr = document.createElement('tr');
+        tr.className = isAlert ? 'bg-red-50/30 hover:bg-red-50/60 transition' : 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-semibold text-slate-900">${item.name}</td>
+          <td class="py-2.5 px-3">
+            <div class="text-xs font-medium text-slate-700">${item.provider}</div>
+            <div class="text-[11px] text-slate-400">${item.deliveryTime}</div>
+          </td>
+          <td class="py-2.5 px-3 text-right font-bold tabular-nums ${isAlert ? 'text-red-700' : 'text-slate-900'}">
+            ${fmtNum(item.stock)} ${item.unit}
+          </td>
+          <td class="py-2.5 px-3 text-right text-slate-600 tabular-nums">${fmtNum(m.ROP)} ${item.unit}</td>
+          <td class="py-2.5 px-3 w-32">
+            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div class="${barColor} h-2 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </td>
+          <td class="py-2.5 px-3 text-xs text-slate-600">
+            Vence en <strong>${item.expiryDaysLeft} días</strong>
+          </td>
+          <td class="py-2.5 px-3 text-center">${statusBadge}</td>
+          <td class="py-2.5 px-3 text-right">
+            <div class="inline-flex items-center gap-1.5">
+              <button onclick="consumeDaily(${item.id})" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition cursor-pointer" title="Descontar consumo de 1 día">
+                -1 Día (${fmtNum(m.dailyDemand)})
+              </button>
+              <button onclick="receiveOptimalBatch(${item.id})" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer" title="Recibir Lote Ajustado Q_real">
+                +Lote (${fmtNum(m.Q_real)})
+              </button>
+            </div>
+          </td>
+        `;
+        stockBody.appendChild(tr);
+      });
+
+      if (activeAlerts === 0) {
+        alertList.innerHTML = `
+          <div class="p-6 rounded-xl bg-emerald-50/70 border border-emerald-200 text-center">
+            <div class="text-sm font-bold text-emerald-900">Sin Alertas de Reorden Activas</div>
+            <p class="text-xs text-emerald-700 mt-1">Todos los 13 insumos críticos cuentan con existencias por encima de su Punto de Reorden (ROP).</p>
+          </div>
+        `;
+      }
+
+      // Renderizar Kárdex
+      const kardexEl = document.getElementById('kardex-log');
+      kardexEl.innerHTML = kardexHistory.map(entry => `
+        <div class="flex items-center justify-between gap-3 py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${entry.badge}">${entry.type}</span>
+            <span class="text-slate-700">${entry.detail}</span>
+          </div>
+          <span class="text-[11px] text-slate-400 shrink-0 tabular-nums">${entry.time}</span>
+        </div>
+      `).join('');
+    }
+
+    /**
+     * Descuenta 1 día de consumo promedio de un insumo
+     */
+    function consumeDaily(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const m = calculateMetrics(item);
+      const consumed = Math.min(item.stock, m.dailyDemand);
+      item.stock = Math.max(0, Number((item.stock - consumed).toFixed(2)));
+      item.expiryDaysLeft = Math.max(1, item.expiryDaysLeft - 1);
+
+      addKardex('SALIDA DIARIA', `Consumo operativo de ${fmtNum(consumed)} ${item.unit} de ${item.name}. Stock restante: ${fmtNum(item.stock)} ${item.unit}.`, 'bg-slate-200 text-slate-800');
+      refreshAll();
+
+      if (item.stock <= m.ROP) {
+        showToast(`¡Etiqueta Roja! ${item.name} llegó a ${fmtNum(item.stock)} ${item.unit} (ROP: ${fmtNum(m.ROP)}).`, 'danger');
+      } else {
+        showToast(`Salida registrada: -${fmtNum(consumed)} ${item.unit} de ${item.name}.`, 'info');
+      }
+    }
+
+    /**
+     * Recibe un pedido completo del Lote Ajustado (Q_real)
+     */
+    function receiveOptimalBatch(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      const m = calculateMetrics(item);
+      item.stock = Number((item.stock + m.Q_real).toFixed(2));
+      item.expiryDaysLeft = item.vidaUtil;
+
+      addKardex('RECEPCIÓN LOTE', `Ingreso de +${fmtNum(m.Q_real)} ${item.unit} de ${item.name} (${item.provider}). Nueva caducidad: ${item.vidaUtil} días.`, 'bg-emerald-100 text-emerald-800');
+      refreshAll();
+      showToast(`Pedido recibido: +${fmtNum(m.Q_real)} ${item.unit} de ${item.name}.`, 'success');
+    }
+
+    /**
+     * Simula preparar 10 órdenes de alguno de los 3 guisos principales
+     */
+    function cookDish(dishType, portions) {
+      const recipes = {
+        empanizado: {
+          label: 'Empanizado de Pollo',
+          usage: [
+            { id: 1, qty: 1.80 },  // Pechuga de pollo
+            { id: 3, qty: 0.45 },  // Pan molido
+            { id: 4, qty: 0.40 },  // Huevo
+            { id: 10, qty: 0.60 }, // Aceite
+            { id: 5, qty: 1.20 },  // Verduras
+            { id: 11, qty: 1.00 }, // Arroz y frijol
+            { id: 12, qty: 1.50 }, // Gas LP
+            { id: 13, qty: 0.40 }  // Envases térmicos (10 pzas = 0.4 paq de 25)
+          ]
+        },
+        filete: {
+          label: 'Filete a la Plancha',
+          usage: [
+            { id: 2, qty: 1.80 },  // Filete
+            { id: 9, qty: 0.25 },  // Mantequilla
+            { id: 5, qty: 1.30 },  // Verduras
+            { id: 11, qty: 1.00 }, // Arroz y frijol
+            { id: 12, qty: 1.50 }, // Gas LP
+            { id: 13, qty: 0.40 }  // Envases térmicos
+          ]
+        },
+        rellenas: {
+          label: 'Pechugas Rellenas',
+          usage: [
+            { id: 1, qty: 1.80 },  // Pechuga
+            { id: 6, qty: 0.50 },  // Queso manchego
+            { id: 7, qty: 0.45 },  // Jamón
+            { id: 8, qty: 0.55 },  // Media crema y chipotle
+            { id: 5, qty: 1.10 },  // Verduras
+            { id: 12, qty: 1.60 }, // Gas LP
+            { id: 13, qty: 0.40 }  // Envases térmicos
+          ]
+        }
+      };
+
+      const recipe = recipes[dishType];
+      if (!recipe) return;
+
+      recipe.usage.forEach(u => {
+        const item = items.find(i => i.id === u.id);
+        if (item) {
+          item.stock = Math.max(0, Number((item.stock - u.qty).toFixed(2)));
+        }
+      });
+
+      addKardex('PRODUCCIÓN GUISO', `Preparadas ${portions} órdenes de "${recipe.label}". Insumos descontados automáticamente.`, 'bg-blue-100 text-blue-800');
+      refreshAll();
+      showToast(`+${portions} órdenes de ${recipe.label} registradas en cocina.`, 'info');
+    }
+
+    function addKardex(type, detail, badge) {
+      kardexHistory.unshift({ time: getCurrentTime(), type, detail, badge });
+      if (kardexHistory.length > 20) kardexHistory.pop();
+    }
+
+    function getCurrentTime() {
+      const now = new Date();
+      return now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    /**
+     * Renderiza la Tabla de Proveedores Locales (Módulo 5)
+     */
+    function renderProvidersTable() {
+      const tbody = document.getElementById('providers-table-body');
+      tbody.innerHTML = LOCAL_PROVIDERS.map(p => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="py-3 px-4 text-center font-semibold text-slate-500">${p.no}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900">${p.name}</td>
+          <td class="py-3 px-4">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-800 border border-blue-100">
+              ${p.provider}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-slate-600">${p.unit}</td>
+          <td class="py-3 px-4 text-right font-bold text-slate-900 tabular-nums">${fmtMoney(p.cost)}</td>
+          <td class="py-3 px-4 text-slate-600">${p.freq}</td>
+          <td class="py-3 px-4 text-xs text-emerald-700 font-medium">${p.delivery}</td>
+        </tr>
+      `).join('');
+    }
+
+    /**
+     * Exporta la matriz EOQ completa en formato CSV compatible con Excel
+     */
+    function exportToCSV() {
+      const headers = [
+        'No.', 'Insumo Crítico', 'Proveedor (FCP)', 'Unidad',
+        'Demanda Semanal (d)', 'Demanda Anual (D)', 'Costo Unitario (C)',
+        'Costo Pedido (S)', 'Tasa Mant (i)', 'Costo Mantener (H)',
+        'EOQ Teórico (Q*)', 'Punto Reorden (ROP)', 'Vida Útil (Días)',
+        'Lote Ajustado (Q_real)', 'Costo Anual Teórico', 'Costo Anual Ajustado'
+      ];
+
+      const csvRows = [headers.join(',')];
+      items.forEach(item => {
+        const m = calculateMetrics(item);
+        const row = [
+          item.id,
+          `"${item.name}"`,
+          `"${item.provider}"`,
+          item.unit,
+          item.d.toFixed(2),
+          m.D.toFixed(2),
+          item.C.toFixed(2),
+          item.S.toFixed(2),
+          (item.i * 100).toFixed(1) + '%',
+          m.H.toFixed(2),
+          m.Q_star.toFixed(2),
+          m.ROP.toFixed(2),
+          item.vidaUtil,
+          m.Q_real.toFixed(2),
+          m.totalCostTeo.toFixed(2),
+          m.totalCostReal.toFixed(2)
+        ];
+        csvRows.push(row.join(','));
+      });
+
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Optima_Solutions_Modelo_EOQ_Cocina_Economica.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Archivo CSV descargado para abrir en Excel.', 'success');
+    }
+
+    /**
+     * Sincroniza todos los módulos de la interfaz
+     */
+    function refreshAll() {
+      renderMainTable();
+      renderOperationalModule();
+      if (!document.getElementById('tab-grafica').classList.contains('hidden')) {
+        renderComparisonChart();
+      }
+      if (!document.getElementById('tab-comprobacion').classList.contains('hidden')) {
+        renderInspector();
+      }
+    }
+
+    // Inicialización al cargar la ventana
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMainTable();
+      renderOperationalModule();
+      renderProvidersTable();
+      renderInspector();
+    });
+  </script>
+</body>
+</html>
